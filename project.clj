@@ -6,7 +6,7 @@
   :dependencies [[cheshire "6.2.0"]
                  [clj-time "0.15.2"]
                  ;; [com.google.guava/guava "23.0"]
-                 [com.novemberain/monger "3.6.0" :exclusions [com.google.guava/guava]]
+                 [com.github.seancorfield/next.jdbc "1.4.72"]
                  [compojure "1.7.2"]
                  [cprop "0.1.21"]
                  [expectations "2.2.0-rc3"]
@@ -36,7 +36,8 @@
                  [ring/ring-core "1.15.5"]
                  [ring/ring-defaults "0.7.1"]
                  [selmer "1.13.5"]
-                 [image-lib "0.2.6"]
+                 [image-lib "0.3.0"]
+                 [org.xerial/sqlite-jdbc "3.49.1.0"]
                  ;; Undertow 2.3.x runs on this JBoss stack. List the whole
                  ;; stack explicitly: the Debian-packaged Leiningen does not
                  ;; resolve dependencies whose versions come from a parent

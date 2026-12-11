@@ -1,3 +1,4 @@
 {:title "Photos API"
  :production true
- :port 31001}
+ :port 31001
+ :database-path "~/Pictures/photos.db"}

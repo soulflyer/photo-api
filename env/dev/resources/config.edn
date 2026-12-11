@@ -1,5 +1,6 @@
 {:title "**** Photos Development API ****"
  :dev true
  :port 31000
+ :database-path "~/Pictures/photos.db"
  ;; when :nrepl-port is set the application starts the nREPL server on load
  :nrepl-port 57251}

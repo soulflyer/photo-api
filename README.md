@@ -4,20 +4,27 @@
 Photo-API provides system and database access for photo processing tasks. Used by the hinh-anh clojurescript app.
 
 ## Installation
-First install mongo. Currently this is the only database that works with photo-api. Although mongo and nosql seem to be falling out of favour due to some issues with possible data loss this particular use case hits none of the problems and mongo accessed via the monger library  remains the best fit by far. [Get mongo here](https://docs.mongodb.com/manual/administration/install-community/)
+
+The database is a single SQLite file, normally `~/Pictures/photos.db`.
+Create or upgrade it with the `image-lib` migration command:
+
+    cd ~/Code/Clojure/image-lib
+    lein run -m image-lib.migrate
 
 ## Running
 
 The server is started by running the uberjar with the command:
 
-    java -Ddatabase-url="mongodb://127.0.0.1/photos" -jar ~/Code/Clojure/Luminus/photo-api/target/uberjar/photo-api.jar >> /tmp/mongo-log &
+    java -jar ~/Code/Clojure/photo-api/target/uberjar/photo-api.jar >> /tmp/photo-api.log &
 
-or on the cloud server:
-
-    java -Ddatabase-url="mongodb+srv://soulflyer:<password>@soulflyer.qri2f.mongodb.net/photos?retryWrites=true&w=majority" -jar ~/Code/Clojure/photo-api/target/uberjar/photo-api.jar >> /tmp/mongo-log &
-    
 This starts the server on port 31001.
-The second one needs to have the correct password where it says \<password>.
+
+The database path defaults to `~/Pictures/photos.db` and can be overridden with
+either a system property or an environment variable:
+
+    java -Ddatabase-path="/path/to/photos.db" -jar target/uberjar/photo-api.jar
+
+    DATABASE_PATH="/path/to/photos.db" java -jar target/uberjar/photo-api.jar
 
 
 ### Development
@@ -25,7 +32,7 @@ For development use, I switch the client to port 31000 and fire up a clojure rep
 
 Use a `.direnv` file, ignored by git, that contains an entry like this:
 ```
-export DATABASE_URL="mongodb+srv://soulflyer:<secret-password>@soulflyer.qri2f.mongodb.net/photos?retryWrites=true&w=majority"
+export DATABASE_PATH="$HOME/Pictures/photos.db"
 ```
 ### Building
 

@@ -29,7 +29,7 @@
                ;; possible, it looks like the routes are defined before the env service is started.
                :title "Photo API"
                ;; :title (:title env)
-               :description "Access a mongo database containing details of photos"}}}}
+               :description "Access a SQLite database containing details of photos"}}}}
 
   (context "/api" []
     :tags ["projects"]
@@ -74,7 +74,12 @@
                 keyword)))))
 
       (context "/write" []
-        ;; TODO make this write to the db and create more similar endpoints for caption etc
+        (GET "/rating/:year/:month/:project/:photo/:rating"
+            [year month project photo rating]
+          :return s/Str
+          :summary "adds a rating to a photo"
+          (let [id (str year month project photo)]
+            (ok (str (ilwr/write-rating db/db db/image-collection id rating)))))
         (GET "/title/:year/:month/:project/:photo/:title"
             [year month project photo title]
           :return s/Str
@@ -86,14 +91,7 @@
           :return s/Str
           :summary "adds a caption to a photo"
           (let [id (str year month project photo)]
-            (ok (str (ilwr/write-caption db/db db/image-collection id caption)))))
-        (GET "/:iptc/:year/:month/:project/:photo/:text"
-            [iptc year month project photo text]
-          :return s/Str
-          :summary "writes something to a specified IPTC field"
-          (let [id    (str year month project photo)
-                field (keyword iptc)]
-            (ok (str (ilwr/write-to-photo db/db db/image-collection id field text))))))
+            (ok (str (ilwr/write-caption db/db db/image-collection id caption))))))
       ;; Convert to POST
       (context "/add/keyword" []
         (GET "/:keyword/:photos" [keyword photos]
