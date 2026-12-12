@@ -64,9 +64,7 @@
   :main ^:skip-aot photo-api.core
 
   :plugins [[lein-cprop "1.0.3"]
-            [org.clojars.punkisdead/lein-cucumber "1.0.5"]
             [lein-immutant "2.1.0"]]
-  :cucumber-feature-paths ["test/clj/features"]
 
 
   :profiles
@@ -85,11 +83,7 @@
    :project/dev  {:dependencies [[prone "2021-04-23"]
                                  [ring/ring-mock "0.6.2"]
                                  [ring/ring-devel "1.15.5"]
-                                 [pjstadig/humane-test-output "0.11.0"]
-                                 [clj-webdriver/clj-webdriver "0.7.2"]
-                                 [org.apache.httpcomponents/httpcore "4.4.16"]
-                                 [org.clojure/core.cache "1.2.263"]
-                                 [org.seleniumhq.selenium/selenium-server "3.141.59"]]
+                                 [pjstadig/humane-test-output "0.11.0"]]
                   :plugins      [[com.jakemccrary/lein-test-refresh "0.19.0"]]
                   :source-paths ["env/dev/clj"]
                   :resource-paths ["env/dev/resources"]
