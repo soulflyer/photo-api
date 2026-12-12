@@ -79,16 +79,19 @@ the `env/dev/clj/` source path.
 
 <a class="btn btn-primary" href="http://www.luminusweb.net/docs/middleware.md">learn more about middleware »</a>
 
-<div class="bs-callout bs-callout-danger">
+<div class="bs-callout bs-callout-info">
 
-#### MongoDB configuration is required
+#### SQLite database configuration
 
-If you haven't already, then please follow the steps below to configure your MongoDB connection.
+The application reads and writes a single SQLite file, normally
+`~/Pictures/photos.db`.
 
-* Ensure that MongoDB is up and running.
-* Set the connection parameters in the `profiles.clj` file.
-* Let `mount` know to start the database connection by `require`-ing `photo-api.core` in some other namespace.
-* Restart the application.
+* Create or upgrade it with `lein run -m image-lib.migrate` in the `image-lib`
+  project.
+* Override the path with `:database-path` in the config, `DATABASE_PATH`, or
+  `-Ddatabase-path=...`.
+* Keep the file on a local filesystem, not NFS or SMB.
+* Back up with `VACUUM INTO` or `.backup`; see the project README.
 
 </div>
 

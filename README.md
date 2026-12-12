@@ -40,6 +40,27 @@ export DATABASE_PATH="$HOME/Pictures/photos.db"
 
 Should alter the title in the swagger configuration to make it easy to differentiate the development version from the production version.
 
+## Backup and sync
+
+The database is a single SQLite file, normally `~/Pictures/photos.db`. Do not
+copy it while the API is running: committed changes may still be in the
+`photos.db-wal` file next to it. Take a consistent snapshot instead:
+
+    mkdir -p ~/Pictures/snapshots
+    snapshot="$HOME/Pictures/snapshots/photos-$(date +%Y%m%dT%H%M%S).db"
+    sqlite3 ~/Pictures/photos.db "VACUUM INTO '$snapshot'"
+
+`sqlite3 ~/Pictures/photos.db ".backup '$snapshot'"` works too. Sync the
+`snapshots` directory to the second machine and the external disk. Keep
+`photos.db`, `photos.db-wal`, and `photos.db-shm` out of bidirectional sync.
+
+The away machine is a mostly read-only copy. On return, stop the home API,
+replace `~/Pictures/photos.db` with the snapshot from the away machine, and
+restart the API. This is a one-way restore, not a merge.
+
+Keep the old MongoDB database read-only as a rollback copy until the SQLite
+version has been in use for a while.
+
 ## API Details
 
 To see the full API, start the server and view the API docs page on http://localhost:31001/swagger-ui/index.html
