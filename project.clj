@@ -36,7 +36,7 @@
                  [ring/ring-core "1.15.5"]
                  [ring/ring-defaults "0.7.1"]
                  [selmer "1.13.5"]
-                 [image-lib "0.3.1"]
+                 [image-lib "0.4.0"]
                  [org.xerial/sqlite-jdbc "3.49.1.0"]
                  ;; Undertow 2.3.x runs on this JBoss stack. List the whole
                  ;; stack explicitly: the Debian-packaged Leiningen does not
