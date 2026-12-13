@@ -1,4 +1,4 @@
-(defproject photo-api "0.1.1"
+(defproject photo-api "0.2.0"
 
   :description "API for geting data from photos db"
   :url "http://soulflyer.com"
