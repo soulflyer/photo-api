@@ -65,10 +65,13 @@ version has been in use for a while.
 
 To see the full API, start the server and view the API docs page on http://localhost:31001/swagger-ui/index.html
 
-## TODO
-All calls to the API are currently implemented using GET. This needs to be switched over to PUT for the calls that actually change the database or cause external actions. Currently there are no actions that would cause a real problem by being repeated, but its not cool.
+Calls that change the database or cause external actions use `PUT`, `POST`,
+`PATCH` or `DELETE` with a JSON body. The old `GET` write routes remain as
+compatibility aliases until the rebuilt frontend has been verified.
 
-Also the parameter order is not consistent across all the calls.
+## TODO
+Remove the compatibility `GET` write routes once the frontend migration is
+verified.
 
 ## License
 

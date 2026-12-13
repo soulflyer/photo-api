@@ -35,6 +35,7 @@
                  [ring/ring-codec "1.3.0"]
                  [ring/ring-core "1.15.5"]
                  [ring/ring-defaults "0.7.1"]
+                 [ring-cors "0.1.13"]
                  [selmer "1.13.5"]
                  [image-lib "0.4.0"]
                  [org.xerial/sqlite-jdbc "3.49.1.0"]

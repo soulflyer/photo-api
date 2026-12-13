@@ -11,6 +11,7 @@
             [photo-api.env                :refer [defaults]]
             [photo-api.layout             :refer [*app-context* error-page]]
             [ring.middleware.anti-forgery :refer [wrap-anti-forgery]]
+            [ring.middleware.cors         :refer [wrap-cors]]
             [ring.middleware.defaults     :refer [site-defaults wrap-defaults]]
             [ring.middleware.flash        :refer [wrap-flash]]
             [ring.middleware.webjars      :refer [wrap-webjars]])
@@ -94,4 +95,12 @@
             (assoc-in [:security :anti-forgery] false)
             (dissoc :session)))
       wrap-context
-      wrap-internal-error))
+      wrap-internal-error
+      ;; Outermost, so preflight requests are answered before routing and
+      ;; error responses also carry the CORS headers. The Electron renderer
+      ;; runs from file:// and sends Origin: null; figwheel uses localhost.
+      (wrap-cors
+        :access-control-allow-origin [#"\Anull\z" #"http://localhost:\d+"]
+        :access-control-allow-methods [:get :post :put :patch :delete :options]
+        :access-control-allow-headers ["Content-Type" "Accept"]
+        :access-control-max-age 86400)))

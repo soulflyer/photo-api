@@ -9,6 +9,19 @@
 (defn keyword [kw]
   (ilk/find-keyword db/db db/keyword-collection kw ))
 
+(defn exists?
+  "True when the keyword exists in the keyword tree."
+  [kw]
+  (some? (keyword kw)))
+
+(defn has-children?
+  "True when the keyword has at least one direct child."
+  [kw]
+  (boolean (seq (:sub (keyword kw)))))
+
+(defn parent [kw]
+  (ilk/parent db/db db/keyword-collection kw))
+
 (defn children [kw]
   (ilk/find-sub-keywords db/db db/keyword-collection kw))
 
@@ -55,15 +68,18 @@
   (ilk/add-sample db/db db/keyword-collection kw sample)
   (str "Adding " sample " to " kw))
 
-(defn best [kw]
+(defn best
+  "Return the stored sample, or the path of the best image for <kw>.
+
+  This is a read: it never persists the computed sample. Use `add-sample!`
+  (via PUT /keywords/:keyword/sample) to store one."
+  [kw]
   (let [kw-map (ilk/find-keyword db/db db/keyword-collection kw)]
     (or (:sample kw-map)
-        (let [best-image (ilh/image-path (ilc/best-sub-image
-                                           db/db
-                                           db/image-collection
-                                           db/keyword-collection kw))]
-          (add-sample! kw best-image)
-          best-image))))
+        (ilh/image-path (ilc/best-sub-image
+                          db/db
+                          db/image-collection
+                          db/keyword-collection kw)))))
 
 (defn best-map [kw]
   (let [best-path (best kw)

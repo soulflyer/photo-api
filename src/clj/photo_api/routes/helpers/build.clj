@@ -6,12 +6,12 @@
 (defn zipfile [zipf filename]
   (sh "sh" "-c" (str "zip -jq " zipf " " filename)))
 
-(defn build-json [divecentre filename filelist]
+(defn build-json [divecentre filename files]
   (let [path (str (db/json-dir db/db db/preference-collection))
         ldir (str (db/large-dir db/db db/preference-collection))
         zdir (str (db/zip-dir db/db db/preference-collection))
         zipname (str zdir "/" filename ".zip")
-        files (sort (str/split filelist #" "))
+        files (sort files)
         flist (str/join " " files)]
     (do
       (sh "sh" "-c"

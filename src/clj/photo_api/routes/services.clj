@@ -1,22 +1,92 @@
 (ns photo-api.routes.services
   (:require [cheshire.core                     :as json]
+            [clojure.string                    :as str]
             [compojure.api.sweet               :refer :all]
             [image-lib.images                  :as ilim]
+            [image-lib.keywords                :as ilk]
             [image-lib.preferences             :as ilpf]
             [image-lib.projects                :as ilpr]
             [image-lib.write                   :as ilwr]
-            [photo-api.db.core                 :as db]
             [photo-api.config                  :refer [env]]
+            [photo-api.db.core                 :as db]
             [photo-api.routes.helpers.build    :as build]
             [photo-api.routes.helpers.keywords :as keywords]
             [photo-api.routes.helpers.open     :as open]
-            [photo-api.routes.helpers.photos   :as photos]
+            [photo-api.routes.helpers.photos   :as photo-helpers]
             [photo-api.routes.helpers.projects :as projects]
             [ring.util.codec                   :refer [url-decode]]
-            [ring.util.http-response           :refer [ok]]
-            [schema.core                       :as s]
-            [clojure.string                    :as str]
-            [image-lib.keywords :as ilk]))
+            [ring.util.http-response           :refer [bad-request conflict no-content
+                                                        not-found ok]]
+            [schema.core                       :as s]))
+
+;;; Request bodies
+
+(s/defschema RatingBody
+  {:rating s/Num})
+
+(s/defschema TitleBody
+  {:title s/Str})
+
+(s/defschema CaptionBody
+  {:caption s/Str})
+
+(s/defschema AddPhotosBody
+  {:keyword s/Str
+   :photos  [s/Str]})
+
+(s/defschema PhotosBody
+  {:photos [s/Str]})
+
+(s/defschema AddKeywordBody
+  {:keyword s/Str
+   :parent  s/Str})
+
+(s/defschema PatchKeywordBody
+  {(s/optional-key :name)   s/Str
+   (s/optional-key :parent) s/Str})
+
+(s/defschema MergeBody
+  {:keep s/Str})
+
+(s/defschema SampleBody
+  {:sample s/Str})
+
+(s/defschema PreferenceBody
+  {:value s/Str})
+
+(s/defschema OpenBody
+  {:size  s/Str
+   :files [s/Str]})
+
+(s/defschema OpenProjectBody
+  {:year    s/Str
+   :month   s/Str
+   :project s/Str})
+
+(s/defschema BuildBody
+  {:divecentre s/Str
+   :filename   s/Str
+   :files      [s/Str]})
+
+;;; Helpers
+
+(defn- photo-id [year month project photo]
+  (str year month project photo))
+
+(defn- photo-exists? [id]
+  (some? (ilim/find-image db/db db/image-collection id)))
+
+(defn- write-photo-field
+  "Run `write-fn` against <id> when the photo exists."
+  [year month project photo write-fn]
+  (let [id (photo-id year month project photo)]
+    (if (photo-exists? id)
+      (do (write-fn id) (no-content))
+      (not-found (str "Photo not found: " id)))))
+
+(defn- validate-rating [rating]
+  (when-not (<= 0 rating 5)
+    (bad-request "Rating must be between 0 and 5")))
 
 (defapi service-routes
   {:swagger {:ui "/swagger-ui"
@@ -73,6 +143,48 @@
                 db/keyword-collection
                 keyword)))))
 
+      ;; Batch keyword writes. Single-photo operations send a one-element
+      ;; photos array.
+      (PUT "/keywords" []
+        :body [body AddPhotosBody]
+        :summary "adds a keyword to the listed photos"
+        (let [{:keys [keyword photos]} body
+              missing (photo-helpers/missing-photos photos)]
+          (if (seq missing)
+            (not-found (str "Photos not found: " (str/join ", " missing)))
+            (do
+              (photo-helpers/add-keyword-to-photos keyword photos)
+              (no-content)))))
+
+      (DELETE "/keywords/:keyword" [keyword]
+        :body [body PhotosBody]
+        :summary "removes a keyword from the listed photos"
+        (photo-helpers/remove-keyword-from-photos keyword (:photos body))
+        (no-content))
+
+      ;; Image field writes
+      (PUT "/:year/:month/:project/:photo/rating" [year month project photo]
+        :body [body RatingBody]
+        :summary "sets the rating of a photo"
+        (if-let [error (validate-rating (:rating body))]
+          error
+          (write-photo-field year month project photo
+                             #(ilwr/write-rating db/db db/image-collection % (:rating body)))))
+
+      (PUT "/:year/:month/:project/:photo/title" [year month project photo]
+        :body [body TitleBody]
+        :summary "sets the title of a photo"
+        (write-photo-field year month project photo
+                           #(ilwr/write-title db/db db/image-collection % (:title body))))
+
+      (PUT "/:year/:month/:project/:photo/caption" [year month project photo]
+        :body [body CaptionBody]
+        :summary "sets the caption of a photo"
+        (write-photo-field year month project photo
+                           #(ilwr/write-caption db/db db/image-collection % (:caption body))))
+
+      ;; Compatibility aliases for the old GET writes. Remove once the
+      ;; frontend has been rebuilt and verified.
       (context "/write" []
         (GET "/rating/:year/:month/:project/:photo/:rating"
             [year month project photo rating]
@@ -92,26 +204,25 @@
           :summary "adds a caption to a photo"
           (let [id (str year month project photo)]
             (ok (str (ilwr/write-caption db/db db/image-collection id caption))))))
-      ;; Convert to POST
       (context "/add/keyword" []
         (GET "/:keyword/:photos" [keyword photos]
           :return s/Str
           :summary "adds a keyword to some photos, specified as a string containing the ids"
-          (ok (photos/add-keyword keyword photos)))
+          (ok (photo-helpers/add-keyword keyword photos)))
         (GET "/:keyword/:year/:month/:project/:photo" [keyword year month project photo]
           :return s/Str
           :summary "adds a keyword to a specified photo"
-          (ok (photos/add-keyword keyword year month project photo))))
+          (ok (photo-helpers/add-keyword keyword year month project photo))))
 
       (context "/delete/keyword" []
         (GET "/:kw/:year/:month/:project/:photo" [kw year month project photo]
           :return s/Str
           :summary "deletes a keyword from a photo"
-          (ok (photos/delete-keyword kw year month project photo)))
+          (ok (photo-helpers/delete-keyword kw year month project photo)))
         (GET "/:kw/:photos" [kw photos]
           :return s/Str
           :summary "deletes a keyword from some photos"
-          (ok (photos/delete-keyword-from-photos kw photos))))
+          (ok (photo-helpers/delete-keyword-from-photos kw photos))))
 
       (GET "/:year/:month/:project/:version" [year month project version]
         :return s/Str
@@ -133,6 +244,92 @@
 
     (context "/keywords" []
       :tags ["keywords"]
+
+      ;; Static keyword routes must precede /:keyword for the methods where
+      ;; both patterns exist.
+      (POST "/missing" []
+        :summary "Adds any keywords found in photos but not already in the db"
+        (keywords/add-missing!)
+        (no-content))
+
+      (DELETE "/unused" []
+        :summary "CAUTION! Deletes all the keywords that are not in any photos."
+        (keywords/delete-unused!)
+        (no-content))
+
+      (POST "/" []
+        :body [body AddKeywordBody]
+        :summary "adds <keyword> as a child of <parent>"
+        (let [{:keys [keyword parent]} body]
+          (if (keywords/exists? parent)
+            (do
+              (keywords/add! parent keyword)
+              (no-content))
+            (not-found (str "Parent keyword not found: " parent)))))
+
+      (PUT "/:keyword/sample" [keyword]
+        :body [body SampleBody]
+        :summary "Adds a sample picture to a keyword"
+        (if (keywords/exists? keyword)
+          (do
+            (keywords/add-sample! keyword (:sample body))
+            (no-content))
+          (not-found (str "Keyword not found: " keyword))))
+
+      (POST "/:keyword/merge" [keyword]
+        :body [body MergeBody]
+        :summary "merges 2 keywords, keeping the second"
+        (let [keep (:keep body)]
+          (if (and (keywords/exists? keyword) (keywords/exists? keep))
+            (do
+              (keywords/merge! keyword keep)
+              (no-content))
+            (not-found "One or both keywords not found"))))
+
+      (PATCH "/:keyword" [keyword]
+        :body [body PatchKeywordBody]
+        :summary "renames or moves a keyword"
+        (let [{:keys [name parent]} body]
+          (cond
+            (not (keywords/exists? keyword))
+            (not-found (str "Keyword not found: " keyword))
+
+            (and name parent)
+            (bad-request "Specify only one of name or parent")
+
+            (and (nil? name) (nil? parent))
+            (bad-request "Specify name or parent")
+
+            (and name (not= name keyword) (keywords/exists? name))
+            (conflict (str "Keyword already exists: " name))
+
+            name
+            (do
+              (keywords/rename! keyword name)
+              (no-content))
+
+            parent
+            (if (keywords/exists? parent)
+              (do
+                (keywords/move! keyword (keywords/parent keyword) parent)
+                (no-content))
+              (bad-request (str "Parent keyword not found: " parent))))))
+
+      (DELETE "/:keyword" [keyword]
+        :summary "deletes a keyword, but only if it has no children"
+        (cond
+          (not (keywords/exists? keyword))
+          (no-content)
+
+          (keywords/has-children? keyword)
+          (conflict (str "Keyword has children: " keyword))
+
+          :else
+          (do
+            (keywords/delete! keyword)
+            (no-content))))
+
+      ;; Reads
       (GET "/:keyword" [keyword]
         :return s/Str
         :summary "returns a keyword object"
@@ -145,30 +342,6 @@
         :return s/Str
         :summary "returns the path to <keyword> as a vector"
         (ok (str (json/generate-string (ilk/keyword-path db/db db/keyword-collection keyword)))))
-      (GET "/add/:parent/:keyword" [parent keyword]
-        :return s/Str
-        :summary "adds <keyword> as child of <parent>"
-        (ok (str (keywords/add! parent keyword))))
-      (GET "/delete/:keyword" [keyword]
-        :return s/Str
-        :summary "deletes a keyword, but only if it has no children"
-        (ok (str (keywords/delete! keyword))))
-      (GET "/move/:keyword/:old-parent/:new-parent" [keyword old-parent new-parent]
-        :return s/Str
-        :summary "Moves a keyword from old-parent to new-parent"
-        (ok (str (keywords/move! keyword old-parent new-parent))))
-      (GET "/rename/:old-name/:new-name" [old-name new-name]
-        :return s/Str
-        :summary "Renames a keyword in the db and in all pictures"
-        (ok (str (keywords/rename! old-name new-name))))
-      (GET "/merge/:dispose/:keep" [dispose keep]
-        :return s/Str
-        :summary "merges 2 keywords, keeping the second"
-        (ok (str (keywords/merge! dispose keep))))
-      (GET "/add/missing/" []
-        :return s/Str
-        :summary "Adds any keywords found in photos but not in already in the db"
-        (ok (keywords/add-missing!)))
       (GET "/:keyword/best" [keyword]
         :return s/Str
         :summary "returns the selected, or best, image for <keyword>"
@@ -193,14 +366,41 @@
         :return s/Str
         :summary "Returns a list of keywords that are in the db but not in any photos"
         (ok (json/generate-string (keywords/unused))))
-      (GET "/delete/unused/" []
-        :return s/Str
-        :summary "CAUTION! Deletes all the keywords that are not in any photos."
-        (ok (keywords/delete-unused!)))
       (GET "/map/" []
         :return s/Str
         :summary "returns a nested map of all the keywords"
         (ok (json/generate-string (keywords/dictionary "Root"))))
+
+      ;; Compatibility aliases for the old GET writes. Remove once the
+      ;; frontend has been rebuilt and verified.
+      (GET "/add/:parent/:keyword" [parent keyword]
+        :return s/Str
+        :summary "adds <keyword> as child of <parent>"
+        (ok (str (keywords/add! parent keyword))))
+      (GET "/delete/:keyword" [keyword]
+        :return s/Str
+        :summary "deletes a keyword, but only if it has no children"
+        (ok (str (keywords/delete! keyword))))
+      (GET "/move/:keyword/:old-parent/:new-parent" [keyword old-parent new-parent]
+        :return s/Str
+        :summary "Moves a keyword from old-parent to new-parent"
+        (ok (str (keywords/move! keyword old-parent new-parent))))
+      (GET "/rename/:old-name/:new-name" [old-name new-name]
+        :return s/Str
+        :summary "Renames a keyword in the db and in all pictures"
+        (ok (str (keywords/rename! old-name new-name))))
+      (GET "/merge/:dispose/:keep" [dispose keep]
+        :return s/Str
+        :summary "merges 2 keywords, keeping the second"
+        (ok (str (keywords/merge! dispose keep))))
+      (GET "/add/missing/" []
+        :return s/Str
+        :summary "Adds any keywords found in photos but not in already in the db"
+        (ok (keywords/add-missing!)))
+      (GET "/delete/unused/" []
+        :return s/Str
+        :summary "CAUTION! Deletes all the keywords that are not in any photos."
+        (ok (keywords/delete-unused!)))
       (GET "/:kw/sample/:sample" [kw sample]
         :return s/Str
         :summary "Adds a sample picture to a keyword"
@@ -212,19 +412,37 @@
         :return s/Str
         :summary "Get a stored preference."
         (ok (ilpf/preference db/db "preferences" pref)))
-      ;; TODO convert these to POST
+
+      (PUT "/:pref" [pref]
+        :body [body PreferenceBody]
+        :summary "Set a preference."
+        (ilpf/preference! db/db "preferences" pref (:value body))
+        (no-content))
+
+      ;; Compatibility alias for the old GET write. Remove once the frontend
+      ;; has been rebuilt and verified.
       (GET "/set/:pref/:value" [pref value]
         :return s/Str
         :summary "Set a preference."
-        (ok (str (ilpf/preference! db/db "preferences" pref value)))) )
+        (ok (str (ilpf/preference! db/db "preferences" pref value)))))
 
     (context "/open" []
       :tags ["open"]
+      (POST "/" []
+        :body [body OpenBody]
+        :summary "Opens a list of files in an external viewer."
+        (ok (open/open-files (:size body) (:files body))))
+
+      (POST "/project" []
+        :body [body OpenProjectBody]
+        :summary "Open a project in external program."
+        (ok (open/open-project (:year body) (:month body) (:project body))))
+
+      ;; Compatibility aliases for the old GET side-effecting routes.
       (GET "/:size/:filelist" [size filelist]
-        ;; size is ignored for now, always opens medium
         :return s/Str
-        :summary "Opens a list (space separated url-encoded) of files in an external viewer. ie 2015/03/01-1000-Dives/DIW_1686_ 2015/03/01-1000-Dives/DIW_1689"
-        (ok (open/open-files size filelist)))
+        :summary "Opens a list (space separated url-encoded) of files in an external viewer."
+        (ok (open/open-files size (str/split (url-decode filelist) #" "))))
       (GET "/project/:yr/:mo/:pr" [yr mo pr]
         :return s/Str
         :summary "Open a project in external program."
@@ -232,7 +450,14 @@
 
     (context "/build" []
       :tags ["build"]
+      (POST "/json" []
+        :body [body BuildBody]
+        :summary "creates a JSON file containing the listed pics."
+        (ok (build/build-json (:divecentre body) (:filename body) (:files body))))
+
+      ;; Compatibility alias for the old GET side-effecting route.
       (GET "/json/:divecentre/:filename/:filelist" [divecentre filename filelist]
         :return s/Str
         :summary "creates a JSON file containing the pics in filelist."
-        (ok (build/build-json divecentre filename filelist))))))
+        (ok (build/build-json divecentre filename
+                              (str/split (url-decode filelist) #" ")))))))

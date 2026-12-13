@@ -1,9 +1,8 @@
 (ns photo-api.test.writes
   "Contract tests for the non-GET API routes.
 
-  These routes are not implemented yet, so this namespace is expected to fail
-  with 404s until the HTTP-method migration lands. It defines the contract:
-  methods, paths, JSON bodies, status codes and the resulting database state."
+  Defines the contract: methods, paths, JSON bodies, status codes and the
+  resulting database state."
   (:require [clojure.test :refer :all]
             [image-lib.images :as images]
             [image-lib.keywords :as keywords]
