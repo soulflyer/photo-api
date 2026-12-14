@@ -13,5 +13,6 @@
 
 (defroutes home-routes
   (GET "/" [] (home-page))
-  (GET "/about" [] (about-page)))
+  (GET "/about" [] (about-page))
+  (GET "/health" [] (response/ok {:status "ok"})))
 

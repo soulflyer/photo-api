@@ -26,6 +26,18 @@ either a system property or an environment variable:
 
     DATABASE_PATH="/path/to/photos.db" java -jar target/uberjar/photo-api.jar
 
+### Health check
+
+    curl http://localhost:31001/health
+    {"status":"ok"}
+
+The endpoint answers without touching the database, so clients can poll it
+while waiting for the server to come up.
+
+If `PHOTO_API_PARENT_PID` is set, the server exits when that process does.
+hinh-anh sets it when it spawns the API, so a crashed desktop app cannot leave
+the server holding the port. It is unset for manual and REPL use.
+
 
 ### Development
 For development use, I switch the client to port 31000 and fire up a clojure repl using M-x cider-jack-in and run (mount/start)

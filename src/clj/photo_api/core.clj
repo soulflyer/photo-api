@@ -6,6 +6,7 @@
             [photo-api.config      :refer [env]]
             [photo-api.handler     :as handler]
             [photo-api.nrepl       :as nrepl])
+  (:import [java.lang ProcessHandle])
   (:gen-class))
 
 (def cli-options
@@ -36,13 +37,34 @@
     (log/info component "stopped"))
   (shutdown-agents))
 
+(defn- start-parent-watchdog!
+  "Exit when the process that launched us disappears.
+
+  hinh-anh sets PHOTO_API_PARENT_PID when it spawns the API, so a server left
+  behind by a crashed desktop app exits by itself instead of orphaning the
+  port. Unset by default, which keeps manual and REPL use unchanged."
+  []
+  (when-let [pid (some-> (System/getenv "PHOTO_API_PARENT_PID")
+                         (Long/parseLong))]
+    (when-let [parent (.orElse (ProcessHandle/of pid) nil)]
+      (doto (Thread.
+              (fn []
+                (while (.isAlive parent)
+                  (Thread/sleep 1000))
+                (log/info "Parent process" pid "exited, stopping photo-api")
+                (System/exit 0)))
+        (.setDaemon true)
+        (.setName "photo-api-parent-watchdog")
+        (.start)))))
+
 (defn start-app [args]
   (doseq [component (-> args
                         (parse-opts cli-options)
                         mount/start-with-args
                         :started)]
     (log/info component "started"))
-  (.addShutdownHook (Runtime/getRuntime) (Thread. stop-app)))
+  (.addShutdownHook (Runtime/getRuntime) (Thread. stop-app))
+  (start-parent-watchdog!))
 
 (defn -main [& args]
   (start-app args))

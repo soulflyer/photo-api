@@ -18,6 +18,12 @@
     (let [response (client/call :get "/invalid")]
       (is (= 404 (:status response))))))
 
+(deftest test-health
+  (testing "GET /health"
+    (let [{:keys [status json]} (client/get-json "/health")]
+      (is (= 200 status))
+      (is (= {:status "ok"} json)))))
+
 (deftest test-project-reads
   (testing "GET /api/projects"
     (let [{:keys [status json]} (client/get-json "/api/projects")]
