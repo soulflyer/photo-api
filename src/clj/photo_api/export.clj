@@ -275,12 +275,12 @@
                          (throw (ex-info "Keyword tree has no Root entry" {})))
         excluded       (keyword-closure children excluded-roots)
         reachable      (reachable-keywords children)
-        kept-keywords  (vec (sort (remove excluded reachable)))
-        kept-set       (set kept-keywords)
+        all-kept-keywords (vec (sort (remove excluded reachable)))
+        all-kept-set      (set all-kept-keywords)
         canonical-kw   (canonical-keyword-fn keyword-names)
         image-keywords (mapv #(update % :keyword canonical-kw) (:image-keywords raw-db))
         direct         (reduce (fn [m {:keys [image-id keyword]}]
-                                 (if (contains? kept-set keyword)
+                                 (if (contains? all-kept-set keyword)
                                    (update m keyword (fnil conj #{}) image-id)
                                    m))
                                {} image-keywords)
@@ -334,7 +334,7 @@
         keyword-closures (into {}
                                (map (fn [kw]
                                       [kw (keyword-closure children [kw])]))
-                               kept-keywords)
+                               all-kept-keywords)
         keyword-images (into {}
                              (map (fn [kw]
                                     (let [ids (reduce
@@ -346,7 +346,14 @@
                                                (keep image-by-id)
                                                (sort-by path-key)
                                                vec)])))
-                             kept-keywords)
+                             all-kept-keywords)
+        ;; Keywords with no pictures anywhere in their subtree would only add
+        ;; empty entries to the public tree, so drop them before building the
+        ;; index and the per-keyword files.
+        kept-keywords  (->> all-kept-keywords
+                            (filter #(seq (get keyword-images %)))
+                            vec)
+        kept-set       (set kept-keywords)
         best-images    (into {}
                              (map (fn [kw]
                                     (let [stored (get samples kw)
