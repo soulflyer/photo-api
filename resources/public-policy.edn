@@ -1,0 +1,7 @@
+{:exclude-image-keywords ["People" "Taken by" "22 West View"]
+ :min-rating 3
+ :publish-captions? true
+ :publish-titles? true
+ :publish-ratings? true
+ :publish-dimensions? true
+ :indexable? true}

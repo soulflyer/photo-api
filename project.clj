@@ -63,6 +63,7 @@
   :resource-paths ["resources"]
   :target-path "target/%s/"
   :main ^:skip-aot photo-api.core
+  :aliases {"public-export" ["run" "-m" "photo-api.export"]}
 
   :plugins [[lein-cprop "1.0.3"]
             [lein-immutant "2.1.0"]]
