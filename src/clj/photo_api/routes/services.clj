@@ -4,6 +4,7 @@
             [compojure.api.sweet               :refer :all]
             [image-lib.images                  :as ilim]
             [image-lib.keywords                :as ilk]
+            [image-lib.keywording-sets         :as ilks]
             [image-lib.preferences             :as ilpf]
             [image-lib.projects                :as ilpr]
             [image-lib.write                   :as ilwr]
@@ -68,7 +69,29 @@
    :filename   s/Str
    :files      [s/Str]})
 
+(s/defschema KeywordingSetBody
+  {:name     s/Str
+   :keywords [s/Str]
+   (s/optional-key :shortcut) (s/maybe s/Str)})
+
+(s/defschema KeywordingSetNameBody
+  {:name s/Str})
+
+(s/defschema RenameKeywordingSetBody
+  {:from s/Str
+   :to   s/Str})
+
+(s/defschema AssignKeywordingSetSlotBody
+  {:name     s/Str
+   :shortcut (s/maybe s/Str)})
+
 ;;; Helpers
+
+(defn- normalize-shortcut [shortcut]
+  (some-> shortcut str/trim not-empty))
+
+(defn- valid-shortcut? [shortcut]
+  (or (nil? shortcut) (= 1 (count shortcut))))
 
 (defn- photo-id [year month project photo]
   (str year month project photo))
@@ -405,6 +428,69 @@
         :return s/Str
         :summary "Adds a sample picture to a keyword"
         (ok (keywords/add-sample! kw sample))))
+
+    (context "/keywording-sets" []
+      :tags ["keywording-sets"]
+      (GET "/" []
+        :return s/Str
+        :summary "returns all stored keywording-sets"
+        (ok (json/generate-string (ilks/all-sets db/db))))
+
+      (PUT "/" []
+        :body [body KeywordingSetBody]
+        :summary "creates or replaces a keywording-set"
+        (let [name     (str/trim (:name body))
+              shortcut (normalize-shortcut (:shortcut body))]
+          (cond
+            (str/blank? name)
+            (bad-request "Set name must not be blank")
+
+            (not (valid-shortcut? shortcut))
+            (bad-request "Shortcut must be a single character or nil")
+
+            :else
+            (do
+              (ilks/set! db/db name (:keywords body) shortcut)
+              (no-content)))))
+
+      (DELETE "/" []
+        :body [body KeywordingSetNameBody]
+        :summary "deletes a keywording-set"
+        (let [name (str/trim (:name body))]
+          (if (str/blank? name)
+            (bad-request "Set name must not be blank")
+            (do
+              (ilks/delete! db/db name)
+              (no-content)))))
+
+      (POST "/rename" []
+        :body [body RenameKeywordingSetBody]
+        :summary "renames a keywording-set, preserving keywords and shortcut"
+        (let [from (str/trim (:from body))
+              to   (str/trim (:to body))]
+          (if (or (str/blank? from) (str/blank? to))
+            (bad-request "Set names must not be blank")
+            (case (ilks/rename! db/db from to)
+              :ok        (no-content)
+              :not-found (not-found (str "Keywording-set not found: " from))
+              :conflict  (conflict (str "Keywording-set already exists: " to))))))
+
+      (PUT "/slot" []
+        :body [body AssignKeywordingSetSlotBody]
+        :summary "assigns or clears a keywording-set's shortcut slot"
+        (let [name     (str/trim (:name body))
+              shortcut (normalize-shortcut (:shortcut body))]
+          (cond
+            (str/blank? name)
+            (bad-request "Set name must not be blank")
+
+            (not (valid-shortcut? shortcut))
+            (bad-request "Shortcut must be a single character or nil")
+
+            :else
+            (case (ilks/assign-slot! db/db name shortcut)
+              :ok        (no-content)
+              :not-found (not-found (str "Keywording-set not found: " name)))))))
 
     (context "/preferences" []
       :tags ["preferences"]

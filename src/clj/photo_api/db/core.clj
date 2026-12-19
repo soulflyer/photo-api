@@ -1,5 +1,6 @@
 (ns photo-api.db.core
   (:require [clojure.string        :as str]
+            [image-lib.migrate     :as migrate]
             [image-lib.preferences :refer [preference]]
             [mount.core            :refer [defstate]]
             [next.jdbc             :as jdbc]
@@ -53,5 +54,9 @@
   (preference db prefs "zip-directory"))
 
 (defstate db
-  :start (datasource (database-path))
+  :start (let [path (database-path)]
+           ;; Apply pending image-lib migrations so a packaged/desktop
+           ;; install upgrades its SQLite database on API startup.
+           (migrate/migrate! {:dbtype "sqlite" :dbname path})
+           (datasource path))
   :stop nil)
