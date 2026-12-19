@@ -29,13 +29,13 @@
   "A DataSource for the SQLite database.
 
   A new connection is opened per operation; the URL settings make SQLite
-  enable foreign keys, wait for a busy writer, and use WAL so readers are
-  not blocked by the API's writes."
+  enable foreign keys and wait for a busy writer. WAL is enabled once at
+  startup rather than per connection: concurrent first connections racing
+  to change the journal mode can fail with SQLITE_BUSY."
   [path]
   (jdbc/get-datasource
     {:jdbcUrl (str "jdbc:sqlite:" path
-                   "?journal_mode=WAL"
-                   "&busy_timeout=5000"
+                   "?busy_timeout=5000"
                    "&foreign_keys=on")}))
 
 (defn external-viewer [db prefs]
@@ -58,5 +58,12 @@
            ;; Apply pending image-lib migrations so a packaged/desktop
            ;; install upgrades its SQLite database on API startup.
            (migrate/migrate! {:dbtype "sqlite" :dbname path})
+           ;; Switch to WAL with one connection before the pool of
+           ;; per-request connections opens, so readers are not blocked by
+           ;; the API's writes and startup does not race on the mode change.
+           (with-open [conn (jdbc/get-connection
+                              (jdbc/get-datasource {:dbtype "sqlite"
+                                                    :dbname path}))]
+             (jdbc/execute-one! conn ["PRAGMA journal_mode=WAL"]))
            (datasource path))
   :stop nil)
