@@ -71,7 +71,7 @@
 
 (s/defschema KeywordingSetBody
   {:name     s/Str
-   :keywords [s/Str]
+   :keywords [(s/maybe s/Str)]
    (s/optional-key :shortcut) (s/maybe s/Str)})
 
 (s/defschema KeywordingSetNameBody
@@ -83,7 +83,7 @@
 
 (s/defschema AssignKeywordingSetSlotBody
   {:name     s/Str
-   :shortcut (s/maybe s/Str)})
+   (s/optional-key :shortcut) (s/maybe s/Str)})
 
 ;;; Helpers
 
@@ -449,9 +449,17 @@
             (bad-request "Shortcut must be a single character or nil")
 
             :else
-            (do
-              (ilks/set! db/db name (:keywords body) shortcut)
-              (no-content)))))
+            (let [keywords (try
+                             (ilks/normalize-slots (:keywords body))
+                             (catch clojure.lang.ExceptionInfo e
+                               (if (= :duplicate-keyword (:type (ex-data e)))
+                                 ::duplicate
+                                 (throw e))))]
+              (if (= ::duplicate keywords)
+                (bad-request "Keyword must not appear in more than one slot")
+                (do
+                  (ilks/set! db/db name keywords shortcut)
+                  (no-content)))))))
 
       (DELETE "/" []
         :body [body KeywordingSetNameBody]
