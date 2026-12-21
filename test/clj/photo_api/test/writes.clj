@@ -135,7 +135,14 @@
     (let [response (client/call :post "/api/keywords"
                                 {:keyword "TempOrphan" :parent "NoSuchParent"})]
       (is (= 404 (:status response)))
-      (is (nil? (keyword "TempOrphan"))))))
+      (is (nil? (keyword "TempOrphan")))))
+
+  (testing "blank or whitespace-only keyword names are rejected"
+    (doseq [blank ["" "   " "\t\n"]]
+      (let [response (client/call :post "/api/keywords"
+                                  {:keyword blank :parent "Animals"})]
+        (is (= 400 (:status response)))
+        (is (nil? (keyword blank)))))))
 
 (deftest test-keyword-delete
   (testing "DELETE /api/keywords/:keyword deletes a leaf"
@@ -173,7 +180,13 @@
     (let [response (client/call :patch "/api/keywords/TempA" {:name "TempB"})]
       (is (= 409 (:status response)))
       (is (some? (keyword "TempA")))
-      (is (some? (keyword "TempB"))))))
+      (is (some? (keyword "TempB")))))
+
+  (testing "blank or whitespace-only rename names are rejected"
+    (doseq [blank ["" "   " "\t\n"]]
+      (let [response (client/call :patch "/api/keywords/TempRenamed" {:name blank})]
+        (is (= 400 (:status response)))
+        (is (some? (keyword "TempRenamed")))))))
 
 (deftest test-keyword-move
   (client/call :post "/api/keywords" {:keyword "TempMove" :parent "Animals"})

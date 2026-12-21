@@ -284,11 +284,17 @@
         :body [body AddKeywordBody]
         :summary "adds <keyword> as a child of <parent>"
         (let [{:keys [keyword parent]} body]
-          (if (keywords/exists? parent)
+          (cond
+            (str/blank? keyword)
+            (bad-request "Keyword must not be blank")
+
+            (not (keywords/exists? parent))
+            (not-found (str "Parent keyword not found: " parent))
+
+            :else
             (do
               (keywords/add! parent keyword)
-              (no-content))
-            (not-found (str "Parent keyword not found: " parent)))))
+              (no-content)))))
 
       (PUT "/:keyword/sample" [keyword]
         :body [body SampleBody]
@@ -314,6 +320,9 @@
         :summary "renames or moves a keyword"
         (let [{:keys [name parent]} body]
           (cond
+            (and (some? name) (str/blank? name))
+            (bad-request "Keyword name must not be blank")
+
             (not (keywords/exists? keyword))
             (not-found (str "Keyword not found: " keyword))
 
@@ -399,7 +408,9 @@
       (GET "/add/:parent/:keyword" [parent keyword]
         :return s/Str
         :summary "adds <keyword> as child of <parent>"
-        (ok (str (keywords/add! parent keyword))))
+        (if (str/blank? keyword)
+          (bad-request "Keyword must not be blank")
+          (ok (str (keywords/add! parent keyword)))))
       (GET "/delete/:keyword" [keyword]
         :return s/Str
         :summary "deletes a keyword, but only if it has no children"
