@@ -73,6 +73,29 @@ restart the API. This is a one-way restore, not a merge.
 Keep the old MongoDB database read-only as a rollback copy until the SQLite
 version has been in use for a while.
 
+### Snapshot CLI
+
+The packaged Hình Ảnh app uses these `photo-api` commands automatically:
+
+    java -jar photo-api.jar snapshot --db ~/Pictures/photos.db \
+      --out ~/Documents/org-mode/photos-latest.db \
+      --hostname "$(hostname)" --app-version 0.2.0
+
+    java -jar photo-api.jar restore --db ~/Pictures/photos.db \
+      --in ~/Documents/org-mode/photos-latest.db
+
+    java -jar photo-api.jar snapshot-info --db ~/Documents/org-mode/photos-latest.db
+
+`snapshot` uses `VACUUM INTO`, checks `PRAGMA integrity_check`, stores snapshot
+metadata inside the file, and atomically replaces the target only after all
+checks pass. `restore` validates the snapshot, keeps the replaced live
+database as `~/Pictures/photos.db.previous`, removes live `-wal`/`-shm`
+files, and atomically installs the snapshot. Do not run `restore` while
+`photo-api` is using the live database.
+
+`snapshot-info` accepts `--db FILE` for one snapshot or `--dir DIR` for all
+`*.db` files in a directory, printing JSON.
+
 ## API Details
 
 To see the full API, start the server and view the API docs page on http://localhost:31001/swagger-ui/index.html

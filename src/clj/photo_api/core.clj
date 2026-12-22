@@ -5,7 +5,8 @@
             [mount.core            :as mount]
             [photo-api.config      :refer [env]]
             [photo-api.handler     :as handler]
-            [photo-api.nrepl       :as nrepl])
+            [photo-api.nrepl       :as nrepl]
+            [photo-api.snapshot    :as snapshot])
   (:import [java.lang ProcessHandle])
   (:gen-class))
 
@@ -67,4 +68,8 @@
   (start-parent-watchdog!))
 
 (defn -main [& args]
-  (start-app args))
+  (case (first args)
+    "snapshot" (apply snapshot/-main "snapshot" (rest args))
+    "restore" (apply snapshot/-main "restore" (rest args))
+    "snapshot-info" (apply snapshot/-main "info" (rest args))
+    (start-app args)))
