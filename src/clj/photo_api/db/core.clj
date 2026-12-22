@@ -21,9 +21,12 @@
     path))
 
 (defn database-path
-  "Path to the SQLite database, from :database-path or the default."
+  "Path to the SQLite database, from --database-path, :database-path or the
+  default."
   []
-  (expand-home (or (get env :database-path) default-database-path)))
+  (expand-home (or (get-in env [:options :database-path])
+                   (get env :database-path)
+                   default-database-path)))
 
 (defn- datasource
   "A DataSource for the SQLite database.

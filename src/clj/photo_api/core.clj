@@ -12,7 +12,8 @@
 
 (def cli-options
   [["-p" "--port PORT" "Port number"
-    :parse-fn #(Integer/parseInt %)]])
+    :parse-fn #(Integer/parseInt %)]
+   ["-d" "--database-path PATH" "SQLite database path"]])
 
 (mount/defstate ^{:on-reload :noop} http-server
   :start

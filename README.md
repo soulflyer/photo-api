@@ -20,7 +20,9 @@ The server is started by running the uberjar with the command:
 This starts the server on port 31001.
 
 The database path defaults to `~/Pictures/photos.db` and can be overridden with
-either a system property or an environment variable:
+a command line option, system property or environment variable:
+
+    java -jar target/uberjar/photo-api.jar --database-path /path/to/photos.db
 
     java -Ddatabase-path="/path/to/photos.db" -jar target/uberjar/photo-api.jar
 
