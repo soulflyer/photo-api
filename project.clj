@@ -1,7 +1,13 @@
-(defproject photo-api "0.2.0"
+(defproject com.github.soulflyer/photo-api "0.2.0"
 
-  :description "API for geting data from photos db"
-  :url "http://soulflyer.com"
+  :description "API for getting data from the SQLite photos database"
+  :url "https://github.com/soulflyer/photo-api"
+  :license {:name "Eclipse Public License"
+            :url "https://www.eclipse.org/legal/epl-v10.html"}
+  :scm {:name "git"
+        :url "https://github.com/soulflyer/photo-api"
+        :connection "scm:git:git://github.com/soulflyer/photo-api.git"
+        :developerConnection "scm:git:ssh://git@github.com/soulflyer/photo-api.git"}
 
   :dependencies [[cheshire "6.2.0"]
                  [clj-time "0.15.2"]
@@ -9,7 +15,6 @@
                  [com.github.seancorfield/next.jdbc "1.4.72"]
                  [compojure "1.7.2"]
                  [cprop "0.1.21"]
-                 [expectations "2.2.0-rc3"]
                  [funcool/struct "1.4.0"]
                  [luminus-immutant "0.2.5"]
                  [luminus-nrepl "0.1.7"]
@@ -71,28 +76,22 @@
 
   :profiles
   {:repl {:plugins [[cider/cider-nrepl "0.21.0"]]}
-   :uberjar {:omit-source true
-             :aot :all
-             :uberjar-name "photo-api.jar"
-             :source-paths ["env/prod/clj"]
-             :resource-paths ["env/prod/resources"]
-             ;; :dependencies [[org.immutant/web "2.1.10"]]
-             }
+   :production {:source-paths ["env/prod/clj"]
+                :resource-paths ["env/prod/resources"]}
+   :uberjar [:production {:omit-source true
+                          :aot :all
+                          :uberjar-name "photo-api.jar"}]
 
-   :dev           [:project/dev :profiles/dev]
-   :test          [:project/dev :project/test :profiles/test]
-
-   :project/dev  {:dependencies [[prone "2021-04-23"]
-                                 [ring/ring-mock "0.6.2"]
-                                 [ring/ring-devel "1.15.5"]
-                                 [pjstadig/humane-test-output "0.11.0"]]
-                  :plugins      [[com.jakemccrary/lein-test-refresh "0.19.0"]]
-                  :source-paths ["env/dev/clj"]
-                  :resource-paths ["env/dev/resources"]
-                  :repl-options {:init-ns user
-                                 :timeout 240000}
-                  :injections [(require 'pjstadig.humane-test-output)
-                               (pjstadig.humane-test-output/activate!)]}
-   :project/test {:resource-paths ["env/test/resources"]}
-   :profiles/dev {}
-   :profiles/test {}})
+   :dev           {:dependencies [[expectations "2.2.0-rc3"]
+                                  [prone "2021-04-23"]
+                                  [ring/ring-mock "0.6.2"]
+                                  [ring/ring-devel "1.15.5"]
+                                  [pjstadig/humane-test-output "0.11.0"]]
+                   :plugins      [[com.jakemccrary/lein-test-refresh "0.19.0"]]
+                   :source-paths ["env/dev/clj"]
+                   :resource-paths ["env/dev/resources"]
+                   :repl-options {:init-ns user
+                                  :timeout 240000}
+                   :injections [(require 'pjstadig.humane-test-output)
+                                (pjstadig.humane-test-output/activate!)]}
+   :test          {:resource-paths ["env/test/resources"]}})

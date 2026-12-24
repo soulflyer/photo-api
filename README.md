@@ -5,6 +5,15 @@ Photo-API provides system and database access for photo processing tasks. Used b
 
 ## Installation
 
+The published library is available from Clojars:
+
+    [com.github.soulflyer/photo-api "0.2.0"]
+
+The published jar includes the production `config.edn`, `logback.xml`, and
+`photo_api.env` namespace, so a consuming launcher can call
+`photo-api.core/-main` directly. The jar is a normal dependency jar; it is not
+AOT-compiled and is not a standalone executable.
+
 The database is a single SQLite file, normally `~/Pictures/photos.db`.
 Create or upgrade it with the `image-lib` migration command:
 
@@ -50,9 +59,40 @@ export DATABASE_PATH="$HOME/Pictures/photos.db"
 ```
 ### Building
 
+For local development tests:
+
+    lein test
+
+To build the standalone executable uberjar (used when running the API directly):
+
     lein uberjar
 
+This produces `target/uberjar/photo-api.jar`.
+
 Should alter the title in the swagger configuration to make it easy to differentiate the development version from the production version.
+
+### Releasing to Clojars
+
+The Clojars artifact uses the `:production` profile, which adds `env/prod/clj`
+and `env/prod/resources`. Test and development dependencies stay out of the
+published POM.
+
+Check the artifact before deploying:
+
+    lein with-profile +production jar
+
+That writes `target/production/photo-api-0.2.0.jar`. It should contain
+`photo_api/env.clj`, the production `config.edn` and `logback.xml`, and no
+`env/dev`, `env/test`, or test files.
+
+Deploy with Clojars credentials (for example via
+`~/.lein/credentials.clj.gpg`):
+
+    lein with-profile +production deploy clojars
+
+Clojars versions are immutable; if a published release needs a change, bump
+the version. The standalone `lein uberjar` artifact is separate from the
+Clojars dependency jar.
 
 ## Backup and sync
 
